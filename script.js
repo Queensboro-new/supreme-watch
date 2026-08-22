@@ -36,31 +36,95 @@ function update(){
  }
 }
 async function load(){
- $("current").textContent="取得中…"; $("waiting").textContent="取得中…";
- try{
-  const r=await fetch(PROXY,{cache:"no-store"});
-  if(!r.ok)throw Error("HTTP "+r.status);
-  const html=await r.text();
-  const doc=new DOMParser().parseFromString(html,"text/html");
-  const all=[...new Set(textNumbers(doc))];
-  // ページの見出しを基準に「ご案内中」と「ご案内待ち」の周辺を推定。
-  const h=[...doc.querySelectorAll("h1,h2,h3,h4")];
-  const activeHead=h.find(x=>x.textContent.includes("ご案内中"));
-  const waitHead=h.find(x=>x.textContent.includes("ご案内待ち"));
-  current=activeHead?sectionNumbers(activeHead):[];
-  waiting=waitHead?sectionNumbers(waitHead):[];
-  if(!current.length&&!waiting.length){
-    current=all.slice(0,20);
+
+  try{
+
+    const r=await fetch(
+
+      FETCH_URL+"?t="+Date.now(),
+
+      {
+
+        cache:"no-store"
+
+      }
+
+    );
+
+    if(!r.ok){
+
+      throw Error("HTTP "+r.status);
+
+    }
+
+    const text=await r.text();
+
+    const a=text.indexOf("ご案内中番号");
+
+    const b=text.indexOf("ご案内待ち番号");
+
+    if(a<0 || b<0 || b<=a){
+
+      throw Error("ページ構造を確認できません");
+
+    }
+
+    const newCurrent=numbers(text.slice(a,b));
+
+    const newWaiting=numbers(text.slice(b));
+
+    if(newCurrent.length){
+
+      current=newCurrent;
+
+    }
+
+    if(newWaiting.length){
+
+      waiting=newWaiting;
+
+    }
+
+    render(current,$("current"));
+
+    render(waiting,$("waiting"));
+
+    updateStatus();
+
+    $("updated").textContent=
+
+      "最終更新："+new Date().toLocaleTimeString("ja-JP");
+
+  }catch(e){
+
+    console.log("更新失敗:",e);
+
+    /*
+
+      一時的に取得できなくても、
+
+      直前に取得した番号を画面から消さない
+
+    */
+
+    if(current.length){
+
+      render(current,$("current"));
+
+    }
+
+    if(waiting.length){
+
+      render(waiting,$("waiting"));
+
+    }
+
+    $("updated").textContent=
+
+      "前回取得："+new Date().toLocaleTimeString("ja-JP");
+
   }
-  render(current,$("current"),"取得できませんでした");
-  render(waiting,$("waiting"),"取得できませんでした");
-  update();
-  $("updated").textContent="最終更新："+new Date().toLocaleTimeString("ja-JP");
- }catch(e){
-  $("current").innerHTML='<span class="error">取得できませんでした</span>';
-  $("waiting").innerHTML='<span class="error">取得できませんでした</span>';
-  $("updated").textContent="取得エラー："+e.message;
- }
+
 }
 function sectionNumbers(head){
  let out=[]; let e=head.nextElementSibling; let count=0;
